@@ -1,0 +1,24 @@
+=== out/scraper_pipeline.bpmn
+елементи: {'startEvent': 1, 'scriptTask': 6, 'serviceTask': 4, 'boundaryEvent': 1, 'endEvent': 4, 'exclusiveGateway': 4}; Sequence Flow: 19; Message Flow: 6; пулів: 2; доріжок: 2
+  OK   одна стартова подія (1)
+  OK   кінцеві події: 4
+  OK   усі 20 вузлів досяжні від старту
+  OK   з кожного вузла досяжна кінцева подія
+  OK   XOR-розгалуження Gw_Bot: вхід 1, виходів 2, умови й підписи на всіх гілках
+  OK   XOR-розгалуження Gw_Data: вхід 1, виходів 2, умови й підписи на всіх гілках
+  OK   XOR-розгалуження Gw_Warr: вхід 1, виходів 2, умови й підписи на всіх гілках
+  OK   XOR-злиття Gw_Join: входів 2, вихід 1
+  OK   циклів немає
+  OK   Message Flow M1: T_Goto → Participant_Rozetka між різними пулами
+  OK   Message Flow M2: Participant_Rozetka → T_Goto між різними пулами
+  OK   Message Flow M3: T_More → Participant_Rozetka між різними пулами
+  OK   Message Flow M4: Participant_Rozetka → T_More між різними пулами
+  OK   Message Flow M5: T_Chars → Participant_Rozetka між різними пулами
+  OK   Message Flow M6: Participant_Rozetka → T_Chars між різними пулами
+  OK   усі 19 Sequence Flow всередині одного пулу
+  OK   Boundary Error Err_Timeout на T_Goto (serviceTask), errorRef=Error_Timeout
+  FAIL  усі Service Tasks (4) мають Boundary Error Event
+  OK   фігури не перекриваються
+  OK   підписи не накладаються на фігури та один на одного
+  OK   жодна лінія не проходить крізь сторонні фігури
+ПІДСУМОК: є помилки

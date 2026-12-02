@@ -1,0 +1,419 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_Process_Scraper" targetNamespace="http://bpmn.io/schema/bpmn" exporter="bpmngen.py (Могіш І.В., ЛР1)" exporterVersion="1.0">
+  <bpmn:error id="Error_Timeout" name="TimeoutError (тайм-аут мережі)" errorCode="PLAYWRIGHT_TIMEOUT" />
+  <bpmn:collaboration id="Collaboration_Process_Scraper">
+    <bpmn:participant id="Participant_Process_Scraper" name="Конвеєр scraper.py (Python + Playwright)" processRef="Process_Scraper" />
+    <bpmn:participant id="Participant_Rozetka" name="Rozetka: bt.rozetka.com.ua (HTML), common-api (каталог), product-api (характеристики)" />
+    <bpmn:messageFlow id="M1" name="GET HTML" sourceRef="T_Goto" targetRef="Participant_Rozetka" />
+    <bpmn:messageFlow id="M2" name="HTML (SSR)" sourceRef="Participant_Rozetka" targetRef="T_Goto" />
+    <bpmn:messageFlow id="M3" name="XHR catalog/category" sourceRef="T_More" targetRef="Participant_Rozetka" />
+    <bpmn:messageFlow id="M4" name="JSON tiles" sourceRef="Participant_Rozetka" targetRef="T_More" />
+    <bpmn:messageFlow id="M5" name="fetch get-characteristic" sourceRef="T_Chars" targetRef="Participant_Rozetka" />
+    <bpmn:messageFlow id="M6" name="JSON характеристик" sourceRef="Participant_Rozetka" targetRef="T_Chars" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_Scraper" name="Конвеєр UI-скрапінгу каталогу холодильників" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Process_Scraper">
+      <bpmn:lane id="Lane_Script" name="Python-скрипт scraper.py">
+        <bpmn:flowNodeRef>Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Init</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Hooks</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Map</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Csv</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Browser" name="Браузер Chromium (Playwright)">
+        <bpmn:flowNodeRef>T_Goto</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Err_Timeout</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Timeout</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_Bot</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Bot</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Scroll</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_More</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_Data</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_NoData</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Chars</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_Warr</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Fallback</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gw_Join</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_Close</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start" name="Запуск scraper.py">
+      <bpmn:outgoing>F1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:scriptTask id="T_Init" name="Запустити Chromium і контекст">
+      <bpmn:incoming>F1</bpmn:incoming>
+      <bpmn:outgoing>F2</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:scriptTask id="T_Hooks" name="Підключити route і on(response)">
+      <bpmn:incoming>F2</bpmn:incoming>
+      <bpmn:outgoing>F3</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:serviceTask id="T_Goto" name="Відкрити каталог (domcontentloaded)">
+      <bpmn:incoming>F3</bpmn:incoming>
+      <bpmn:outgoing>F5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="Err_Timeout" name="TimeoutError" attachedToRef="T_Goto">
+      <bpmn:outgoing>F4</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="Err_Timeout_def" errorRef="Error_Timeout" />
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="End_Timeout" name="Каталог недоступний (код 2)">
+      <bpmn:incoming>F4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gw_Bot" name="Сторінка антибот-перевірки?">
+      <bpmn:incoming>F5</bpmn:incoming>
+      <bpmn:outgoing>F6</bpmn:outgoing>
+      <bpmn:outgoing>F7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Bot" name="Потрібен --headed (код 3)">
+      <bpmn:incoming>F6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:scriptTask id="T_Scroll" name="Поступовий скрол (lazy loading)">
+      <bpmn:incoming>F7</bpmn:incoming>
+      <bpmn:outgoing>F8</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:serviceTask id="T_More" name="Клік «Показати ще» + очікування JSON">
+      <bpmn:incoming>F8</bpmn:incoming>
+      <bpmn:outgoing>F9</bpmn:outgoing>
+      <bpmn:standardLoopCharacteristics id="T_More_loop" />
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_Data" name="JSON каталогу перехоплено?">
+      <bpmn:incoming>F9</bpmn:incoming>
+      <bpmn:outgoing>F10</bpmn:outgoing>
+      <bpmn:outgoing>F11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_NoData" name="Немає даних (код 4)">
+      <bpmn:incoming>F10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="T_Chars" name="Запит характеристик (product-api)">
+      <bpmn:incoming>F11</bpmn:incoming>
+      <bpmn:outgoing>F12</bpmn:outgoing>
+      <bpmn:standardLoopCharacteristics id="T_Chars_loop" />
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_Warr" name="Є товари без гарантії?">
+      <bpmn:incoming>F12</bpmn:incoming>
+      <bpmn:outgoing>F13</bpmn:outgoing>
+      <bpmn:outgoing>F14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="T_Fallback" name="Запасний шлях: dt «Гарантія» → dd">
+      <bpmn:incoming>F13</bpmn:incoming>
+      <bpmn:outgoing>F15</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gw_Join">
+      <bpmn:incoming>F14</bpmn:incoming>
+      <bpmn:incoming>F15</bpmn:incoming>
+      <bpmn:outgoing>F16</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:scriptTask id="T_Close" name="Закрити браузер">
+      <bpmn:incoming>F16</bpmn:incoming>
+      <bpmn:outgoing>F17</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:scriptTask id="T_Map" name="Очищення та дублікати (pandas)">
+      <bpmn:incoming>F17</bpmn:incoming>
+      <bpmn:outgoing>F18</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:scriptTask id="T_Csv" name="Записати appliances.csv">
+      <bpmn:incoming>F18</bpmn:incoming>
+      <bpmn:outgoing>F19</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:endEvent id="End_Ok" name="CSV збережено (код 0)">
+      <bpmn:incoming>F19</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="T_Init" />
+    <bpmn:sequenceFlow id="F2" sourceRef="T_Init" targetRef="T_Hooks" />
+    <bpmn:sequenceFlow id="F3" sourceRef="T_Hooks" targetRef="T_Goto" />
+    <bpmn:sequenceFlow id="F4" sourceRef="Err_Timeout" targetRef="End_Timeout" />
+    <bpmn:sequenceFlow id="F5" sourceRef="T_Goto" targetRef="Gw_Bot" />
+    <bpmn:sequenceFlow id="F6" name="Так" sourceRef="Gw_Bot" targetRef="End_Bot">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${botChallenge}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F7" name="Ні" sourceRef="Gw_Bot" targetRef="T_Scroll">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!botChallenge}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F8" sourceRef="T_Scroll" targetRef="T_More" />
+    <bpmn:sequenceFlow id="F9" sourceRef="T_More" targetRef="Gw_Data" />
+    <bpmn:sequenceFlow id="F10" name="Ні" sourceRef="Gw_Data" targetRef="End_NoData">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${catalogItems == 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F11" name="Так" sourceRef="Gw_Data" targetRef="T_Chars">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${catalogItems &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F12" sourceRef="T_Chars" targetRef="Gw_Warr" />
+    <bpmn:sequenceFlow id="F13" name="Так" sourceRef="Gw_Warr" targetRef="T_Fallback">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${missingWarranty &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F14" name="Ні" sourceRef="Gw_Warr" targetRef="Gw_Join">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${missingWarranty == 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="F15" sourceRef="T_Fallback" targetRef="Gw_Join" />
+    <bpmn:sequenceFlow id="F16" sourceRef="Gw_Join" targetRef="T_Close" />
+    <bpmn:sequenceFlow id="F17" sourceRef="T_Close" targetRef="T_Map" />
+    <bpmn:sequenceFlow id="F18" sourceRef="T_Map" targetRef="T_Csv" />
+    <bpmn:sequenceFlow id="F19" sourceRef="T_Csv" targetRef="End_Ok" />
+    <bpmn:textAnnotation id="Ann_Route">
+      <bpmn:text>route_filter: abort для image / media / font; CSS не блокується</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Ann_Route" associationDirection="None" sourceRef="T_Hooks" targetRef="Ann_Route" />
+    <bpmn:textAnnotation id="Ann_Listen">
+      <bpmn:text>page.on(&quot;response&quot;): URL містить catalog/category або get-characteristic → JSON у сховище</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Ann_Listen" associationDirection="None" sourceRef="T_More" targetRef="Ann_Listen" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_Process_Scraper">
+    <bpmndi:BPMNPlane id="Plane_Process_Scraper" bpmnElement="Collaboration_Process_Scraper">
+      <bpmndi:BPMNShape id="Participant_Process_Scraper_di" bpmnElement="Participant_Process_Scraper" isHorizontal="true">
+        <dc:Bounds x="160" y="80" width="2718" height="480" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Script_di" bpmnElement="Lane_Script" isHorizontal="true">
+        <dc:Bounds x="190" y="80" width="2688" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Browser_di" bpmnElement="Lane_Browser" isHorizontal="true">
+        <dc:Bounds x="190" y="280" width="2688" height="280" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Rozetka_di" bpmnElement="Participant_Rozetka" isHorizontal="true">
+        <dc:Bounds x="590" y="620" width="1250" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_di" bpmnElement="Start">
+        <dc:Bounds x="247" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="220" y="223" width="90" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Init_di" bpmnElement="T_Init">
+        <dc:Bounds x="350" y="160" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Hooks_di" bpmnElement="T_Hooks">
+        <dc:Bounds x="520" y="160" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Goto_di" bpmnElement="T_Goto">
+        <dc:Bounds x="690" y="430" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Err_Timeout_di" bpmnElement="Err_Timeout">
+        <dc:Bounds x="777" y="412" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="815" y="400" width="80" height="20" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Timeout_di" bpmnElement="End_Timeout">
+        <dc:Bounds x="782" y="332" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="667" y="335" width="110" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Bot_di" bpmnElement="Gw_Bot" isMarkerVisible="true">
+        <dc:Bounds x="905" y="445" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="875" y="500" width="110" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Bot_di" bpmnElement="End_Bot">
+        <dc:Bounds x="912" y="332" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="953" y="335" width="110" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Scroll_di" bpmnElement="T_Scroll">
+        <dc:Bounds x="1030" y="430" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_More_di" bpmnElement="T_More">
+        <dc:Bounds x="1200" y="430" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Data_di" bpmnElement="Gw_Data" isMarkerVisible="true">
+        <dc:Bounds x="1415" y="445" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1385" y="500" width="110" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_NoData_di" bpmnElement="End_NoData">
+        <dc:Bounds x="1422" y="332" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1463" y="335" width="100" height="30" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Chars_di" bpmnElement="T_Chars">
+        <dc:Bounds x="1540" y="430" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Warr_di" bpmnElement="Gw_Warr" isMarkerVisible="true">
+        <dc:Bounds x="1755" y="445" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1730" y="500" width="100" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Fallback_di" bpmnElement="T_Fallback">
+        <dc:Bounds x="1880" y="310" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Join_di" bpmnElement="Gw_Join" isMarkerVisible="true">
+        <dc:Bounds x="2095" y="445" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Close_di" bpmnElement="T_Close">
+        <dc:Bounds x="2220" y="430" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Map_di" bpmnElement="T_Map">
+        <dc:Bounds x="2390" y="160" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_Csv_di" bpmnElement="T_Csv">
+        <dc:Bounds x="2560" y="160" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Ok_di" bpmnElement="End_Ok">
+        <dc:Bounds x="2782" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2750" y="223" width="100" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ann_Route_di" bpmnElement="Ann_Route">
+        <dc:Bounds x="555" y="88" width="200" height="55" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ann_Listen_di" bpmnElement="Ann_Listen">
+        <dc:Bounds x="1180" y="105" width="260" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="F1_di" bpmnElement="F1">
+        <di:waypoint x="283" y="200" />
+        <di:waypoint x="350" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F2_di" bpmnElement="F2">
+        <di:waypoint x="490" y="200" />
+        <di:waypoint x="520" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F3_di" bpmnElement="F3">
+        <di:waypoint x="660" y="200" />
+        <di:waypoint x="760" y="200" />
+        <di:waypoint x="760" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F4_di" bpmnElement="F4">
+        <di:waypoint x="795" y="412" />
+        <di:waypoint x="800" y="368" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F5_di" bpmnElement="F5">
+        <di:waypoint x="830" y="470" />
+        <di:waypoint x="905" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F6_di" bpmnElement="F6">
+        <di:waypoint x="930" y="445" />
+        <di:waypoint x="930" y="368" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="936" y="425" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F7_di" bpmnElement="F7">
+        <di:waypoint x="955" y="470" />
+        <di:waypoint x="1030" y="470" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="961" y="450" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F8_di" bpmnElement="F8">
+        <di:waypoint x="1170" y="470" />
+        <di:waypoint x="1200" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F9_di" bpmnElement="F9">
+        <di:waypoint x="1340" y="470" />
+        <di:waypoint x="1415" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F10_di" bpmnElement="F10">
+        <di:waypoint x="1440" y="445" />
+        <di:waypoint x="1440" y="368" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1446" y="425" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F11_di" bpmnElement="F11">
+        <di:waypoint x="1465" y="470" />
+        <di:waypoint x="1540" y="470" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1471" y="450" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F12_di" bpmnElement="F12">
+        <di:waypoint x="1680" y="470" />
+        <di:waypoint x="1755" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F13_di" bpmnElement="F13">
+        <di:waypoint x="1780" y="445" />
+        <di:waypoint x="1780" y="350" />
+        <di:waypoint x="1880" y="350" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1786" y="425" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F14_di" bpmnElement="F14">
+        <di:waypoint x="1805" y="470" />
+        <di:waypoint x="2095" y="470" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1811" y="450" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F15_di" bpmnElement="F15">
+        <di:waypoint x="2020" y="350" />
+        <di:waypoint x="2120" y="350" />
+        <di:waypoint x="2120" y="445" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F16_di" bpmnElement="F16">
+        <di:waypoint x="2145" y="470" />
+        <di:waypoint x="2220" y="470" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F17_di" bpmnElement="F17">
+        <di:waypoint x="2360" y="470" />
+        <di:waypoint x="2460" y="470" />
+        <di:waypoint x="2460" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F18_di" bpmnElement="F18">
+        <di:waypoint x="2530" y="200" />
+        <di:waypoint x="2560" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="F19_di" bpmnElement="F19">
+        <di:waypoint x="2700" y="200" />
+        <di:waypoint x="2782" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Ann_Route_di" bpmnElement="Assoc_Ann_Route">
+        <di:waypoint x="620" y="160" />
+        <di:waypoint x="620" y="143" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Ann_Listen_di" bpmnElement="Assoc_Ann_Listen">
+        <di:waypoint x="1270" y="430" />
+        <di:waypoint x="1270" y="175" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M1_di" bpmnElement="M1">
+        <di:waypoint x="735" y="510" />
+        <di:waypoint x="735" y="620" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="659" y="558" width="70" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M2_di" bpmnElement="M2">
+        <di:waypoint x="785" y="620" />
+        <di:waypoint x="785" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="791" y="558" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M3_di" bpmnElement="M3">
+        <di:waypoint x="1245" y="510" />
+        <di:waypoint x="1245" y="620" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1109" y="558" width="130" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M4_di" bpmnElement="M4">
+        <di:waypoint x="1295" y="620" />
+        <di:waypoint x="1295" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1301" y="558" width="80" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M5_di" bpmnElement="M5">
+        <di:waypoint x="1585" y="510" />
+        <di:waypoint x="1585" y="620" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1439" y="558" width="140" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="M6_di" bpmnElement="M6">
+        <di:waypoint x="1635" y="620" />
+        <di:waypoint x="1635" y="510" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1641" y="558" width="120" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
